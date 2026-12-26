@@ -14,7 +14,7 @@ router.post('/internal/notifications', async (req, res) => {
         });
     }
 
-    const { user_id, message } = req.body || {};
+    const { user_id, message, task_id } = req.body || {};
 
     if (
         typeof user_id !== 'string' ||
@@ -31,9 +31,9 @@ router.post('/internal/notifications', async (req, res) => {
 
     try {
         const result = await pool.query(
-            `INSERT INTO notifications (user_id, message)
-             VALUES ($1, $2) RETURNING *`,
-            [user_id, message]
+            `INSERT INTO notifications (user_id, message, task_id)
+             VALUES ($1, $2, $3) RETURNING *`,
+            [user_id, message, task_id || null]
         );
 
         res.status(201).json(result.rows[0]);
@@ -70,7 +70,7 @@ router.patch('/notifications/:id/read', auth, async (req, res) => {
 
     try {
         const result = await pool.query(
-            `UPDATE notifications SET is_read = TRUE
+            `UPDATE notifications SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
              WHERE id = $1 AND user_id = $2
              RETURNING *`,
             [id, req.userId]
@@ -85,6 +85,32 @@ router.patch('/notifications/:id/read', auth, async (req, res) => {
         res.json(result.rows[0]);
     } catch (error) {
         res.status(500).json({ message: 'Erreur serveur' });
+    }
+});
+
+
+router.delete('/internal/notifications/tasks/:taskId/:userId',
+    async (req, res) => {
+
+    const key = process.env.INTERNAL_API_KEY;
+
+    if (!key || req.get('x-internal-key') !== key) {
+        return res.status(401).json({
+            message: 'Acces refuse'
+        });
+    }
+
+    try {
+        await pool.query(
+            'DELETE FROM notifications WHERE task_id = $1 AND user_id = $2',
+            [req.params.taskId, req.params.userId]
+        );
+
+        res.status(204).send();
+    } catch (error) {
+        res.status(500).json({
+            message: 'Erreur serveur'
+        });
     }
 });
 

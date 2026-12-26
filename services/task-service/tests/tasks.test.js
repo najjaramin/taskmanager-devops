@@ -6,7 +6,7 @@ jest.mock('../db', () => ({
 }));
 
 const pool = require('../db');
-jest.mock('../notification-client', () => ({ notifyTaskCreated: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../notification-client', () => ({ notifyTaskCreated: jest.fn().mockResolvedValue(undefined), deleteTaskNotifications: jest.fn().mockResolvedValue(undefined) }));
 const app = require('../app');
 
 process.env.JWT_SECRET = 'secret-de-test-uniquement';

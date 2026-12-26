@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const statuses = [
   { value: 'TODO', label: 'A faire' },
@@ -23,7 +23,11 @@ async function api(path, method = 'GET', body, token) {
 
   const data = await res.json();
 
-  if (!res.ok) throw new Error(data.message || 'Erreur API');
+  if (!res.ok) {
+    const error = new Error(data.message || 'Erreur API');
+    error.status = res.status;
+    throw error;
+  }
 
   return data;
 }
@@ -44,6 +48,67 @@ export default function Home() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = JSON.parse(
+          sessionStorage.getItem('taskmanager.session') || 'null'
+        );
+
+        if (saved?.token && saved?.user) {
+          setToken(saved.token);
+          setUser(saved.user);
+        }
+      } catch {
+        sessionStorage.removeItem('taskmanager.session');
+      } finally {
+        setRestoring(false);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!token || busy) return;
+
+    let cancelled = false;
+
+    async function refresh() {
+      try {
+        const [list, alerts] = await Promise.all([
+          api('/tasks', 'GET', null, token),
+          api('/notifications', 'GET', null, token)
+        ]);
+
+        if (!cancelled) {
+          setTasks(list);
+          setNotifications(alerts);
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        if (err.status === 401) {
+          sessionStorage.removeItem('taskmanager.session');
+          setToken('');
+          setUser(null);
+          setTasks([]);
+          setNotifications([]);
+          setError('Session expiree. Reconnectez-vous.');
+        }
+      }
+    }
+
+    refresh();
+    const interval = setInterval(refresh, 10000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [token, busy]);
 
   async function load(t) {
     const [list, alerts] = await Promise.all([
@@ -79,6 +144,10 @@ export default function Home() {
         setMessage('Compte cree. Connectez-vous.');
       } else {
         const data = await api('/auth/login', 'POST', { email, password });
+        sessionStorage.setItem(
+          'taskmanager.session',
+          JSON.stringify({ token: data.token, user: data.user })
+        );
         setToken(data.token);
         setUser(data.user);
         setPassword('');
@@ -123,6 +192,12 @@ export default function Home() {
   function removeTask(id) {
     run(async () => {
       await api(`/tasks/${id}`, 'DELETE', null, token);
+
+      if (editing?.id === id) {
+        setEditing(null);
+        setTitle('');
+        setDescription('');
+      }
       await load(token);
     });
   }
@@ -135,6 +210,7 @@ export default function Home() {
   }
 
   function logout() {
+    sessionStorage.removeItem('taskmanager.session');
     setToken('');
     setUser(null);
     setTasks([]);
@@ -147,6 +223,10 @@ export default function Home() {
   }
 
   const unread = notifications.filter(n => !n.is_read).length;
+
+  if (restoring) {
+    return <main className="login">Chargement...</main>;
+  }
 
   if (!token) {
     return (
@@ -224,9 +304,22 @@ export default function Home() {
         <input placeholder="Description" value={description}
           onChange={e => setDescription(e.target.value)} />
 
-        <button disabled={busy}>
-          {editing ? 'Enregistrer' : '+ Ajouter'}
-        </button>
+        <div className="actions">
+          <button disabled={busy}>
+            {editing ? 'Enregistrer' : '+ Ajouter'}
+          </button>
+
+          {editing && (
+            <button type="button" className="secondary"
+              onClick={() => {
+                setEditing(null);
+                setTitle('');
+                setDescription('');
+              }}>
+              Annuler
+            </button>
+          )}
+        </div>
       </form>
 
       <div className="board">
