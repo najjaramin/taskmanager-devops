@@ -42,6 +42,31 @@ pipeline {
                     docker build -t taskmanager-frontend:ci-${BUILD_NUMBER} frontend
                 '''
             }
+
         }
+stage('Trivy Security Scan') {
+    steps {
+        sh '''
+            failed=0
+
+            for service in auth task notification frontend
+            do
+                echo "Scanning taskmanager-${service}:ci-${BUILD_NUMBER}"
+
+                if ! trivy image \
+                    --image-src docker \
+                    --scanners vuln \
+                    --severity CRITICAL \
+                    --exit-code 1 \
+                    taskmanager-${service}:ci-${BUILD_NUMBER}
+                then
+                    failed=1
+                fi
+            done
+
+            exit "$failed"
+        '''
+    }
+}
     }
 }
