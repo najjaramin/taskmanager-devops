@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: taskmanager
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/najjaramin/taskmanager-devops.git
+    targetRevision: gitops
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: taskmanager
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true

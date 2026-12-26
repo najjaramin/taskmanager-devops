@@ -1,5 +1,9 @@
 pipeline {
     agent any
+
+    options {
+        disableConcurrentBuilds()
+    }
    triggers {
     pollSCM('H/2 * * * *')
 }
@@ -109,6 +113,25 @@ stage('Push Docker Images') {
         }
     }
 }
+
+
+        stage('Update GitOps Manifests') {
+            when {
+                expression {
+                    env.GIT_BRANCH in ['origin/main', 'main', 'refs/remotes/origin/main']
+                }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'github-gitops-credentials',
+                    usernameVariable: 'GITHUB_USER',
+                    passwordVariable: 'GITHUB_TOKEN'
+                )]) {
+                    sh 'bash ci/update-gitops.sh'
+                }
+            }
+        }
+
 
     }
 }
