@@ -65,5 +65,48 @@ pipeline {
                 '''
             }
         }
+     stage('Check Image Secrets') {
+    steps {
+        sh '''
+            set -eu
+
+            for service in auth task notification frontend
+            do
+                image="taskmanager-${service}:ci-${BUILD_NUMBER}"
+                trivy image --image-src docker --scanners secret --table-mode detailed --exit-code 1 "$image"
+            done
+        '''
+    }
+}
+
+stage('Push Docker Images') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-credentials',
+            usernameVariable: 'DOCKER_USER',
+            passwordVariable: 'DOCKER_TOKEN'
+        )]) {
+            sh '''
+                set +x
+                set -eu
+
+                export DOCKER_CONFIG="$(mktemp -d)"
+                trap 'docker logout >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' 0
+
+                printf '%s' "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+
+                for service in auth task notification frontend
+                do
+                    local_image="taskmanager-${service}:ci-${BUILD_NUMBER}"
+                    remote_image="${DOCKER_USER}/taskmanager-${service}:ci-${BUILD_NUMBER}"
+
+                    docker tag "$local_image" "$remote_image"
+                    docker push "$remote_image"
+                done
+            '''
+        }
+    }
+}
+
     }
 }
