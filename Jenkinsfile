@@ -56,7 +56,7 @@ stage('Trivy Security Scan') {
                 if ! trivy image \
                     --image-src docker \
                     --scanners vuln \
-                    --severity CRITICAL \
+                    --severity HIGH,CRITICAL
                     --exit-code 1 \
                     taskmanager-${service}:ci-${BUILD_NUMBER}
                 then
