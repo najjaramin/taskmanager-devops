@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { notifyTaskCreated } = require('../notification-client');
+const { notifyTaskCreated, deleteTaskNotifications } = require('../notification-client');
 
 const router = express.Router();
 
@@ -51,7 +51,7 @@ router.post('/', handle(async (req, res) => {
         [req.userId, title.trim(), description || null, status]
     );
 
-    await notifyTaskCreated(req.userId, result.rows[0].title);
+    await notifyTaskCreated(req.userId, result.rows[0].id, result.rows[0].title);
     res.status(201).json(result.rows[0]);
 }));
 
@@ -82,6 +82,23 @@ router.put('/:id', handle(async (req, res) => {
 router.delete('/:id', handle(async (req, res) => {
     if (!validId(req.params.id)) {
         return res.status(400).json({ message: 'Identifiant invalide' });
+    }
+
+    const owned = await pool.query(
+        'SELECT id FROM tasks WHERE id = $1 AND user_id = $2',
+        [req.params.id, req.userId]
+    );
+
+    if (!owned.rowCount) {
+        return res.status(404).json({ message: 'Tache introuvable' });
+    }
+
+    try {
+        await deleteTaskNotifications(req.userId, req.params.id);
+    } catch {
+        return res.status(503).json({
+            message: 'Notification Service indisponible'
+        });
     }
 
     const result = await pool.query(

@@ -1,0 +1,117 @@
+name: taskmanager
+
+services:
+
+  auth-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - auth-data:/var/lib/postgresql
+      - ./services/auth-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U auth_user -d auth_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  task-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: task_db
+      POSTGRES_USER: task_user
+      POSTGRES_PASSWORD: ${TASK_DB_PASSWORD}
+    volumes:
+      - task-data:/var/lib/postgresql
+      - ./services/task-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U task_user -d task_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  notification-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: notification_user
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    volumes:
+      - notification-data:/var/lib/postgresql
+      - ./services/notification-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U notification_user -d notification_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  auth-service:
+    image: taskmanager-auth:dev
+    build: ./services/auth-service
+    environment:
+      PORT: "3001"
+      DB_HOST: auth-db
+      DB_PORT: "5432"
+      DB_NAME: auth_db
+      DB_USER: auth_user
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  task-service:
+    image: taskmanager-task:dev
+    build: ./services/task-service
+    environment:
+      PORT: "3002"
+      DB_HOST: task-db
+      DB_PORT: "5432"
+      DB_NAME: task_db
+      DB_USER: task_user
+      DB_PASSWORD: ${TASK_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      NOTIFICATION_URL: http://notification-service:3003
+    depends_on:
+      task-db:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+
+  notification-service:
+    image: taskmanager-notification:dev
+    build: ./services/notification-service
+    environment:
+      PORT: "3003"
+      DB_HOST: notification-db
+      DB_PORT: "5432"
+      DB_NAME: notification_db
+      DB_USER: notification_user
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+  frontend:
+    image: taskmanager-frontend:dev
+    build: ./frontend
+    ports:
+      - "8080:3000"
+    environment:
+      AUTH_URL: http://auth-service:3001
+      TASK_URL: http://task-service:3002
+      NOTIFICATION_URL: http://notification-service:3003
+    depends_on:
+      - auth-service
+      - task-service
+      - notification-service
+
+volumes:
+  auth-data:
+  task-data:
+  notification-data:
