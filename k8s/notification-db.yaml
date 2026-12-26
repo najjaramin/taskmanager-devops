@@ -1,0 +1,103 @@
+apiVersion: v1
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS notifications (
+        id BIGSERIAL PRIMARY KEY,
+        user_id BIGINT NOT NULL,
+        message TEXT NOT NULL,
+        is_read BOOLEAN DEFAULT FALSE NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS notifications_user_id_idx
+    ON notifications(user_id);
+
+    ALTER TABLE notifications
+    ADD COLUMN IF NOT EXISTS task_id BIGINT;
+
+    ALTER TABLE notifications
+    ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+
+    CREATE INDEX IF NOT EXISTS notifications_task_user_idx
+    ON notifications(task_id, user_id);
+
+    UPDATE notifications
+    SET read_at = NOW()
+    WHERE is_read = TRUE AND read_at IS NULL;
+kind: ConfigMap
+metadata:
+  name: notification-db-init
+  namespace: taskmanager
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-db
+  namespace: taskmanager
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: notification-db
+  template:
+    metadata:
+      labels:
+        app: notification-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: notification-config
+                  key: DB_NAME
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: notification-config
+                  key: DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: taskmanager-secrets
+                  key: NOTIFICATION_DB_PASSWORD
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: notification-data
+        - name: init
+          configMap:
+            name: notification-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-db
+  namespace: taskmanager
+spec:
+  type: ClusterIP
+  selector:
+    app: notification-db
+  ports:
+    - port: 5432
+      targetPort: 5432
