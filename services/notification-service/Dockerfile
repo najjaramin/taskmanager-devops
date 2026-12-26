@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:22-trixie-slim
 
 WORKDIR /app
 
@@ -12,6 +12,8 @@ ENV NODE_ENV=production
 ENV PORT=3003
 
 EXPOSE 3003
+
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 USER node
 
