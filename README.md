@@ -24,3 +24,8 @@ le GitOps et la supervision.
 
 Les fichiers .env contenant les secrets sont exclus de Git.
 # taskmanager-devops
+
+## GitOps deployment
+
+Jenkins publishes validated Docker images and updates the gitops branch.
+Argo CD synchronizes the Kubernetes manifests automatically.
