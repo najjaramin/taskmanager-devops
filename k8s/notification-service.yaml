@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: notification-service
-          image: aminnajjar/taskmanager-notification:ci-13
+          image: aminnajjar/taskmanager-notification:ci-14
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3003
