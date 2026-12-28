@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: aminnajjar/taskmanager-frontend:ci-15
+          image: aminnajjar/taskmanager-frontend:ci-16
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
