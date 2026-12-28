@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: auth-service
-          image: aminnajjar/taskmanager-auth:ci-12
+          image: aminnajjar/taskmanager-auth:ci-15
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3001
