@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taskmanager-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: taskmanager.rules
+      rules:
+        - alert: TaskManagerDeploymentUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="taskmanager"} < kube_deployment_spec_replicas{namespace="taskmanager"}
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "TaskManager deployment unavailable"
+            description: "Deployment {{ $labels.deployment }} has insufficient available replicas."
