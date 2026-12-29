@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/najjaramin/taskmanager-devops.git
-    targetRevision: gitops
+    targetRevision: main
     path: k8s
   destination:
     server: https://kubernetes.default.svc
