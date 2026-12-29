@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: task-service
-          image: aminnajjar/taskmanager-task:ci-15
+          image: aminnajjar/taskmanager-task:ci-6-e36ba55719461094704f67a9aa3fe94d25c370e9
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3002
