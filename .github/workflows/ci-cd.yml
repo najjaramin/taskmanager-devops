@@ -68,3 +68,55 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+
+  docker:
+    name: Docker Build, Scan and Push
+    needs: [test, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - context: services/auth-service
+            image: taskmanager-auth
+          - context: services/task-service
+            image: taskmanager-task
+          - context: services/notification-service
+            image: taskmanager-notification
+          - context: frontend
+            image: taskmanager-frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        run: |
+          docker buildx build --load \
+            -t aminnajjar/${{ matrix.image }}:ci-${{ github.run_number }}-${{ github.sha }} \
+            ./${{ matrix.context }}
+
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: aminnajjar/${{ matrix.image }}:ci-${{ github.run_number }}-${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Push image to Docker Hub
+        run: |
+          docker push aminnajjar/${{ matrix.image }}:ci-${{ github.run_number }}-${{ github.sha }}
